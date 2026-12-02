@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>GTA Map Radio</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;700&family=Tektur:wght@400;500;700&family=Jura:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════════
    BASE
@@ -26,12 +29,14 @@ html, body { width:100%; height:100%; overflow:hidden; background:#000; }
 body { font-family:'Arial Narrow',Arial,sans-serif; user-select:none; }
 
 /* temas */
-body.theme-iv  { --accent:#7ecbff; --bg:rgba(0,15,40,.93);   --border:rgba(60,120,210,.55);  --route:#4a9eff; }
-body.theme-v   { --accent:#f5c518; --bg:rgba(10,10,10,.93);  --border:rgba(245,197,24,.45);  --route:#f5c518; }
-body.theme-ac  { --accent:#c8a84b; --bg:rgba(20,14,6,.93);   --border:rgba(200,168,75,.45);  --route:#c8a84b; }
-body.theme-sa  { --accent:#8bc34a; --bg:rgba(10,20,5,.93);   --border:rgba(139,195,74,.45);  --route:#8bc34a; }
-body.theme-ret { --accent:#d4863a; --bg:rgba(30,20,10,.93);  --border:rgba(212,134,58,.45);  --route:#d4863a; }
-body.theme-mar { --accent:#c8b89a; --bg:rgba(28,22,14,.93);  --border:rgba(200,184,154,.45); --route:#c8b89a; }
+body.theme-iv  { --accent:#7ecbff; --bg:rgba(0,15,40,.93);    --border:rgba(60,120,210,.55);   --route:#4a9eff; --compass-n:#ff4444; --compass-s:#ffffff; --compass-ring:rgba(126,203,255,.7);  --compass-bg:rgba(0,15,40,.85);   --radar-icon:'🚨'; }
+body.theme-v   { --accent:#f5c518; --bg:rgba(10,10,10,.93);   --border:rgba(245,197,24,.45);   --route:#7b2fbe; --compass-n:#ff3333; --compass-s:#aaaaaa; --compass-ring:rgba(245,197,24,.6);   --compass-bg:rgba(10,10,10,.85);  --radar-icon:'📷'; }
+body.theme-ac  { --accent:#c8a84b; --bg:rgba(20,14,6,.93);    --border:rgba(200,168,75,.45);   --route:#c8a84b; --compass-n:#e05c1a; --compass-s:#8a7040; --compass-ring:rgba(200,168,75,.6);   --compass-bg:rgba(20,14,6,.85);   --radar-icon:'⚓'; }
+body.theme-sa  { --accent:#8bc34a; --bg:rgba(10,20,5,.93);    --border:rgba(139,195,74,.45);   --route:#8bc34a; --compass-n:#ff4444; --compass-s:#4a7a20; --compass-ring:rgba(139,195,74,.6);   --compass-bg:rgba(10,20,5,.85);   --radar-icon:'🚔'; }
+body.theme-ret { --accent:#d4863a; --bg:rgba(30,20,10,.93);   --border:rgba(212,134,58,.45);   --route:#d4863a; --compass-n:#cc3300; --compass-s:#8a5a2a; --compass-ring:rgba(212,134,58,.6);   --compass-bg:rgba(30,20,10,.85);  --radar-icon:'📸'; }
+body.theme-mar { --accent:#c8b89a; --bg:rgba(28,22,14,.93);   --border:rgba(200,184,154,.45);  --route:#c8b89a; --compass-n:#8b0000; --compass-s:#c8b89a; --compass-ring:rgba(200,184,154,.5);  --compass-bg:rgba(28,22,14,.88);  --radar-icon:'🦉'; }
+body.theme-fh  { --accent:#00cfff; --bg:rgba(0,8,20,.93);     --border:rgba(0,207,255,.4);     --route:#00cfff; --compass-n:#ff4444; --compass-s:#00cfff; --compass-ring:rgba(0,207,255,.55);   --compass-bg:rgba(0,8,20,.88);    --radar-icon:'🏁'; }
+body.theme-nfs { --accent:#ff2020; --bg:rgba(12,0,0,.95);     --border:rgba(255,32,32,.45);    --route:#ff2020; --compass-n:#ff2020; --compass-s:#444444; --compass-ring:rgba(255,32,32,.55);   --compass-bg:rgba(12,0,0,.9);     --radar-icon:'🚓'; }
 
 /* mapa */
 #map { position:absolute; inset:0; z-index:1; }
@@ -85,6 +90,8 @@ body.navigating #hud-top { padding-top: calc(68px + var(--pad-t)); }
 /* modo rectangular en landscape si el minimap es de estilo V/SA */
 body.theme-v   #minimap-wrap,
 body.theme-sa  #minimap-wrap { border-radius:0; width:160px; height:100px; }
+body.theme-fh  #minimap-wrap { border-radius:4px; width:160px; height:100px; border-width:2px; }
+body.theme-nfs #minimap-wrap { border-radius:0;   width:160px; height:100px; border-width:3px; }
 
 #minimap-map { width:100%; height:100%; }
 #minimap-wrap::after {
@@ -100,6 +107,39 @@ body.theme-sa  #minimap-wrap { border-radius:0; width:160px; height:100px; }
   box-shadow:0 0 6px rgba(255,255,255,.9);
 }
 
+/* ── BRÚJULA: encima del minimap, esquina superior derecha del radar ── */
+#compass {
+  position:absolute; bottom:148px; left:142px;
+  z-index:160;
+  width:36px; height:36px;
+}
+body.theme-v   #compass,
+body.theme-sa  #compass,
+body.theme-fh  #compass,
+body.theme-nfs #compass { bottom:98px; left:152px; }
+
+#compass-svg { width:100%; height:100%; }
+
+/* anillo exterior */
+.c-ring {
+  fill: var(--compass-bg);
+  stroke: var(--compass-ring);
+  stroke-width: 1.5;
+}
+/* aguja Norte */
+.c-north { fill: var(--compass-n); }
+/* aguja Sur */
+.c-south { fill: var(--compass-s); }
+/* letra N */
+.c-label {
+  fill: var(--compass-n);
+  font-size: 8px; font-weight: 900;
+  font-family: 'Arial Narrow', Arial, sans-serif;
+  text-anchor: middle; dominant-baseline: central;
+}
+/* punto central */
+.c-center { fill: rgba(255,255,255,.9); }
+
 /* ── VELOCÍMETRO: sobre el minimap ── */
 #speedometer {
   position:absolute; z-index:150;
@@ -107,8 +147,10 @@ body.theme-sa  #minimap-wrap { border-radius:0; width:160px; height:100px; }
   width:150px; text-align:center;
   pointer-events:none;
 }
-body.theme-v  #speedometer,
-body.theme-sa #speedometer { bottom:122px; }
+body.theme-v   #speedometer,
+body.theme-sa  #speedometer,
+body.theme-fh  #speedometer,
+body.theme-nfs #speedometer { bottom:122px; }
 
 .speed-num {
   font-size:36px; font-weight:900; color:#fff; letter-spacing:-2px; line-height:1;
@@ -255,35 +297,193 @@ body.theme-mar #search-btn { background:#c8b89a; color:#000; }
 body.navigating #style-dropdown { top:calc(68px + var(--pad-t)); }
 
 #style-current {
-  display:flex; align-items:center; gap:8px; cursor:pointer;
+  display:flex; align-items:center; gap:10px; cursor:pointer;
   background:var(--bg); border:1px solid var(--border);
-  padding:6px 10px 6px 8px; border-radius:4px; white-space:nowrap;
+  padding:10px 14px 10px 12px; border-radius:5px; white-space:nowrap;
+  min-height:46px;
 }
 .style-dot {
-  width:10px; height:10px; border-radius:50%;
+  width:13px; height:13px; border-radius:50%;
   background:var(--accent); flex-shrink:0;
 }
-#style-current-name { font-size:11px; font-weight:700; color:var(--accent); letter-spacing:.5px; }
-#style-caret { font-size:9px; color:var(--accent); opacity:.6; margin-left:2px; }
+#style-current-name { font-size:13px; font-weight:700; color:var(--accent); letter-spacing:.5px; }
+#style-caret { font-size:11px; color:var(--accent); opacity:.6; margin-left:4px; }
 
 #style-list {
   display:none; flex-direction:column;
   background:var(--bg); border:1px solid var(--border);
-  border-top:none; border-radius:0 0 4px 4px;
-  overflow:hidden; min-width:150px;
+  border-top:none; border-radius:0 0 5px 5px;
+  overflow:hidden; min-width:185px;
 }
 #style-list.open { display:flex; }
 
 .style-opt {
-  display:flex; align-items:center; gap:8px;
-  padding:9px 10px; cursor:pointer; font-size:11px; color:#fff;
+  display:flex; align-items:center; gap:10px;
+  padding:13px 14px; cursor:pointer; font-size:13px; color:#fff;
   border-bottom:1px solid rgba(255,255,255,.05); font-weight:600;
-  transition:background .1s;
+  transition:background .1s; min-height:46px;
 }
 .style-opt:last-child { border-bottom:none; }
-.style-opt:active { background:rgba(255,255,255,.1); }
-.style-opt .s-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.style-opt:active { background:rgba(255,255,255,.15); }
+.style-opt .s-dot { width:11px; height:11px; border-radius:50%; flex-shrink:0; }
 .style-opt.active { color:var(--accent); }
+
+/* ── AVISO RADAR ── */
+#radar-alert {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  z-index:300; display:none;
+  flex-direction:column; align-items:center; gap:6px;
+  pointer-events:none;
+  animation: radar-pulse 1s ease-in-out infinite;
+}
+@keyframes radar-pulse {
+  0%,100% { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  50%      { opacity:.7; transform:translate(-50%,-50%) scale(1.06); }
+}
+#radar-alert-icon { font-size:52px; line-height:1; filter:drop-shadow(0 0 12px var(--accent)); }
+#radar-alert-txt  {
+  background:var(--bg); border:1px solid var(--border);
+  color:var(--accent); font-size:13px; font-weight:700;
+  letter-spacing:2px; text-transform:uppercase;
+  padding:5px 14px; border-radius:3px;
+}
+
+/* ── Icono de radar en el mapa ── */
+.radar-marker-icon {
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; line-height:1;
+  filter:drop-shadow(0 0 4px rgba(255,80,80,.8));
+}
+
+/* ══ FUENTES POR TEMA ══ */
+body.theme-fh  { font-family:'JetBrains Mono', monospace; }
+body.theme-nfs { font-family:'Tektur', sans-serif; }
+body.theme-v   { font-family:'Jura', sans-serif; }
+
+/* ── GTA V: identidad Neon Asphalt ── */
+body.theme-v #hud-top {
+  background:linear-gradient(to bottom, rgba(8,8,10,.95) 0%, transparent 100%);
+  border-bottom:none;
+}
+body.theme-v .hud-clock {
+  font-family:'Jura', sans-serif;
+  font-weight:300; letter-spacing:2px; font-size:28px;
+}
+body.theme-v .hud-street-name {
+  font-family:'Jura', sans-serif; font-weight:500;
+  letter-spacing:2px; font-size:12px;
+}
+body.theme-v .hud-district { font-family:'Jura', sans-serif; font-weight:300; }
+body.theme-v #minimap-wrap {
+  border-radius:0; border-width:1px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.8);
+}
+body.theme-v .speed-num {
+  font-family:'Jura', sans-serif; font-weight:300;
+  letter-spacing:-1px; font-size:42px;
+}
+body.theme-v .speed-unit { font-family:'Jura', sans-serif; letter-spacing:3px; }
+body.theme-v #radio-mini { border-radius:0; border-width:1px; }
+body.theme-v #radio-station-name { font-family:'Jura', sans-serif; font-weight:500; letter-spacing:1px; }
+body.theme-v .r-btn { border-radius:0; }
+body.theme-v .r-btn.play { border-radius:0; }
+body.theme-v #style-current { border-radius:0; }
+body.theme-v #style-list    { border-radius:0; }
+/* badge de estación V: rectángulo negro/dorado */
+body.theme-v #radio-logo {
+  background:#f5c518; color:#000; font-size:14px; font-weight:900;
+  font-family:'Jura', sans-serif; border-radius:0;
+}
+
+/* ── Forza Horizon: identidad Electric Drift ── */
+body.theme-fh #hud-top {
+  background:linear-gradient(to bottom, rgba(0,8,20,.97) 0%, transparent 100%);
+  border-bottom:1px solid rgba(0,100,140,.5);
+}
+body.theme-fh .hud-clock {
+  font-family:'JetBrains Mono', monospace;
+  font-weight:300; letter-spacing:3px; font-size:24px;
+  color:#fff;
+}
+body.theme-fh .hud-street-name {
+  font-family:'JetBrains Mono', monospace;
+  font-weight:700; font-size:11px; letter-spacing:1px;
+}
+body.theme-fh .hud-district {
+  font-family:'JetBrains Mono', monospace; font-weight:400;
+}
+body.theme-fh #minimap-wrap {
+  border-radius:6px; border-width:1px;
+  box-shadow:0 0 12px rgba(0,207,255,.2), 0 0 0 1px rgba(0,40,60,.8);
+}
+body.theme-fh .speed-num {
+  font-family:'JetBrains Mono', monospace; font-weight:700;
+  letter-spacing:-2px; font-size:40px;
+}
+body.theme-fh .speed-unit {
+  font-family:'JetBrains Mono', monospace;
+  letter-spacing:2px;
+}
+body.theme-fh .speed-bar { width:100%; }
+body.theme-fh #radio-mini { border-radius:4px; }
+body.theme-fh #radio-station-name {
+  font-family:'JetBrains Mono', monospace; font-weight:700; font-size:10px; letter-spacing:1px;
+}
+body.theme-fh #radio-track-name { font-family:'JetBrains Mono', monospace; font-size:8px; }
+body.theme-fh .r-btn { border-radius:3px; }
+body.theme-fh #style-current { border-radius:4px; }
+body.theme-fh #style-list    { border-radius:0 0 4px 4px; }
+/* telemetría: barra con marcas visibles */
+body.theme-fh .speed-bar { height:3px; }
+
+/* ── Need for Speed: identidad Pursuit Protocol ── */
+body.theme-nfs #hud-top {
+  background:linear-gradient(to bottom, rgba(10,0,0,.97) 0%, transparent 100%);
+  border-bottom:2px solid rgba(255,32,32,.6);
+}
+body.theme-nfs .hud-clock {
+  font-family:'Tektur', sans-serif; font-weight:400;
+  color:#ff2020; text-shadow:0 0 10px rgba(255,32,32,.5);
+  letter-spacing:1px;
+}
+body.theme-nfs .hud-street-name {
+  font-family:'Tektur', sans-serif; font-weight:500;
+  color:#ff2020; font-size:13px; letter-spacing:.5px;
+}
+body.theme-nfs .hud-district { font-family:'Tektur', sans-serif; color:rgba(255,32,32,.5); }
+body.theme-nfs #minimap-wrap {
+  border-radius:0; border-width:3px;
+  box-shadow:0 0 16px rgba(255,32,32,.25), 0 0 0 1px rgba(60,0,0,.8);
+}
+body.theme-nfs .speed-num {
+  font-family:'Tektur', sans-serif; font-weight:500;
+  letter-spacing:-1px; font-size:44px;
+  text-shadow:0 0 14px rgba(255,32,32,.4);
+}
+body.theme-nfs .speed-unit {
+  font-family:'Tektur', sans-serif; color:#ff2020;
+  opacity:1; letter-spacing:3px;
+}
+body.theme-nfs .speed-bar { height:3px; border-radius:0; }
+body.theme-nfs .speed-bar-fill { border-radius:0; }
+body.theme-nfs #radio-mini {
+  border-radius:0; border-width:1px;
+  box-shadow:0 0 10px rgba(255,32,32,.15);
+}
+body.theme-nfs #radio-station-name {
+  font-family:'Tektur', sans-serif; font-weight:500; letter-spacing:.5px;
+}
+body.theme-nfs #radio-track-name { font-family:'Tektur', sans-serif; font-size:8px; }
+body.theme-nfs .r-btn { border-radius:0; }
+body.theme-nfs #style-current { border-radius:0; }
+body.theme-nfs #style-list    { border-radius:0; }
+/* panel de navegación NFS: borde rojo más grueso */
+body.theme-nfs .nav-arrow-box { background:#ff2020; color:#000; }
+body.theme-nfs #nav-panel { border-bottom:2px solid rgba(255,32,32,.6); }
+/* Forza: flecha de nav con fondo cyan */
+body.theme-fh .nav-arrow-box { background:#00cfff; color:#000814; }
+/* V: badge de nav en dorado */
+body.theme-v .nav-arrow-box { background:#f5c518; color:#08080a; }
 
 /* ── AVISO GPS ── */
 #gps-notice {
@@ -345,6 +545,12 @@ body.navigating #style-dropdown { top:calc(68px + var(--pad-t)); }
     <div class="style-opt" data-theme="theme-mar" onclick="setTheme('theme-mar','Mapa del Merodeador','#c8b89a')">
       <div class="s-dot" style="background:#c8b89a"></div> Mapa del Merodeador
     </div>
+    <div class="style-opt" data-theme="theme-fh" onclick="setTheme('theme-fh','Forza Horizon','#00cfff')">
+      <div class="s-dot" style="background:#00cfff"></div> Forza Horizon
+    </div>
+    <div class="style-opt" data-theme="theme-nfs" onclick="setTheme('theme-nfs','Need for Speed','#ff2020')">
+      <div class="s-dot" style="background:#ff2020"></div> Need for Speed
+    </div>
   </div>
 </div>
 
@@ -362,6 +568,25 @@ body.navigating #style-dropdown { top:calc(68px + var(--pad-t)); }
 <!-- MINIMAP (esquina inferior izquierda) -->
 <div id="minimap-wrap">
   <div id="minimap-map"></div>
+</div>
+
+<!-- BRÚJULA (esquina superior derecha del minimap) -->
+<div id="compass">
+  <svg id="compass-svg" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+    <!-- anillo -->
+    <circle cx="18" cy="18" r="17" class="c-ring"/>
+    <!-- aguja: grupo que rota con el heading -->
+    <g id="compass-needle" transform="rotate(0 18 18)">
+      <!-- norte (rojo) -->
+      <polygon points="18,4 21,18 18,15 15,18" class="c-north"/>
+      <!-- sur (blanco/gris) -->
+      <polygon points="18,32 21,18 18,21 15,18" class="c-south"/>
+    </g>
+    <!-- letra N fija (siempre arriba) -->
+    <text x="18" y="12" class="c-label" id="compass-n-label">N</text>
+    <!-- punto central -->
+    <circle cx="18" cy="18" r="2.5" class="c-center"/>
+  </svg>
 </div>
 
 <!-- VELOCÍMETRO (sobre minimap) -->
@@ -396,6 +621,12 @@ body.navigating #style-dropdown { top:calc(68px + var(--pad-t)); }
 <!-- AVISO GPS -->
 <div id="gps-notice"></div>
 
+<!-- AVISO RADAR -->
+<div id="radar-alert">
+  <div id="radar-alert-icon">📷</div>
+  <div id="radar-alert-txt">⚠ RADAR ⚠</div>
+</div>
+
 <!-- Leaflet JS -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -410,6 +641,8 @@ const TILES = {
   'theme-sa':  `https://basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png?key=${KEY}`,
   'theme-ret': `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${KEY}`,
   'theme-mar': `https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${KEY}`,
+  'theme-fh':  `https://basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png?key=${KEY}`,
+  'theme-nfs': `https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png?key=${KEY}`,
 };
 const TILE_OPTS = { maxZoom:19, subdomains:'' };
 const DEFAULT   = [40.4168, -3.7038];
@@ -547,12 +780,20 @@ function aplicarPosicion(lat, lng, speed, heading) {
   mainMap.panTo(latlng);
   miniMap.panTo(latlng);
   marker.setLatLng(latlng);
-  if (heading !== null && heading !== undefined)
+  if (heading !== null && heading !== undefined) {
     marker.setIcon(crearIconoFlecha(heading));
+    // La aguja gira opuesta al heading: si vas al Norte (0°) la N apunta arriba
+    document.getElementById('compass-needle').setAttribute(
+      'transform', `rotate(${-heading} 18 18)`
+    );
+  }
 
   const kmh = speed ? Math.round(speed * 3.6) : 0;
   document.getElementById('speed-num').textContent      = kmh;
   document.getElementById('speed-bar-fill').style.width = Math.min(kmh / 180 * 100, 100) + '%';
+
+  // Radares
+  actualizarRadaresSiNecesario(lat, lng);
 
   const now = Date.now();
   if (now - lastGeocode > 3000) {
@@ -727,6 +968,109 @@ function hablar(t) {
   u.lang='es-ES'; u.rate=1.05; if(vozEs) u.voice=vozEs;
   speechSynthesis.speak(u);
 }
+
+/* ═══════════════════════════════════════════
+   RADARES FIJOS — Overpass API (OSM)
+   Iconos y colores según el tema activo
+═══════════════════════════════════════════ */
+
+// Emoji de radar por tema
+const RADAR_EMOJI = {
+  'theme-iv':  '🚨',
+  'theme-v':   '📷',
+  'theme-ac':  '⚓',
+  'theme-sa':  '🚔',
+  'theme-ret': '📸',
+  'theme-mar': '🦉',
+  'theme-fh':  '🏁',
+  'theme-nfs': '🚓',
+};
+
+let radaresLayer = L.layerGroup().addTo(mainMap);
+let radaresData  = []; // cache de radares cargados
+let alertaTimeout = null;
+
+function iconoRadar(tema) {
+  const emoji = RADAR_EMOJI[tema] || '📷';
+  return L.divIcon({
+    className: '',
+    html: `<div class="radar-marker-icon">${emoji}</div>`,
+    iconSize: [28, 28], iconAnchor: [14, 14]
+  });
+}
+
+function cargarRadares(lat, lng) {
+  // Carga radares en un radio de 10 km alrededor de la posición
+  const r   = 10000; // metros
+  const url = `https://overpass-api.de/api/interpreter?data=`
+    + encodeURIComponent(
+        `[out:json][timeout:10];`
+        + `(node["highway"="speed_camera"](around:${r},${lat},${lng});`
+        + `node["enforcement"="speed"](around:${r},${lat},${lng}););`
+        + `out body;`
+      );
+
+  fetch(url)
+    .then(r => r.json())
+    .then(data => {
+      radaresData = data.elements || [];
+      renderizarRadares();
+    })
+    .catch(() => {}); // fallo silencioso
+}
+
+function renderizarRadares() {
+  radaresLayer.clearLayers();
+  const icono = iconoRadar(temaActual);
+  radaresData.forEach(el => {
+    if (el.lat && el.lon) {
+      const m = L.marker([el.lat, el.lon], { icon: icono, zIndexOffset: 500 });
+      const nombre = el.tags?.name || el.tags?.ref || 'Radar fijo';
+      const maxspeed = el.tags?.maxspeed ? ` · ${el.tags.maxspeed} km/h` : '';
+      m.bindPopup(`<b>${nombre}</b>${maxspeed}`, { className:'radar-popup' });
+      radaresLayer.addLayer(m);
+    }
+  });
+}
+
+// Aviso sonoro/visual cuando hay un radar próximo (<300 m)
+function comprobarRadaresCercanos(lat, lng) {
+  const cercano = radaresData.find(el => {
+    if (!el.lat || !el.lon) return false;
+    return mainMap.distance([lat, lng], [el.lat, el.lon]) < 300;
+  });
+
+  const alertEl   = document.getElementById('radar-alert');
+  const alertIcon = document.getElementById('radar-alert-icon');
+
+  if (cercano) {
+    alertIcon.textContent = RADAR_EMOJI[temaActual] || '📷';
+    alertEl.style.display = 'flex';
+    hablar('Atención, radar');
+    clearTimeout(alertaTimeout);
+    alertaTimeout = setTimeout(() => { alertEl.style.display = 'none'; }, 8000);
+  }
+}
+
+// Recargar radares al cambiar de zona (cada 500 m aprox.)
+let lastRadarPos = null;
+function actualizarRadaresSiNecesario(lat, lng) {
+  if (!lastRadarPos ||
+      mainMap.distance([lat,lng],[lastRadarPos.lat,lastRadarPos.lng]) > 5000) {
+    lastRadarPos = { lat, lng };
+    cargarRadares(lat, lng);
+  }
+  comprobarRadaresCercanos(lat, lng);
+}
+
+// Actualizar iconos de radares al cambiar tema
+const _setThemeOrig = setTheme;
+window.setTheme = function(theme, nombre, color) {
+  _setThemeOrig(theme, nombre, color);
+  renderizarRadares(); // redibujar con el nuevo emoji
+  // actualizar icono del aviso activo
+  document.getElementById('radar-alert-icon').textContent = RADAR_EMOJI[theme] || '📷';
+};
 
 /* ═══════════════════════════════════════════
    PANTALLA COMPLETA — oculta barra navegador
